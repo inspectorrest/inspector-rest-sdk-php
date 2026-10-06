@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Sqaft\InspectorSdk;
+namespace InspectorRest;
 
 use GuzzleHttp\Exception\RequestException;
 use Psr\Http\Message\MessageInterface;

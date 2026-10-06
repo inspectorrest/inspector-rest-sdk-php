@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Sqaft\InspectorSdk;
+namespace InspectorRest;
 
 /**
  * Event'lere "hangi makine, hangi PAKET/commit'ten" sorusunu cevaplayan üç label'ı ekler:

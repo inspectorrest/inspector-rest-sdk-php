@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Sqaft\InspectorSdk;
+namespace InspectorRest;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;

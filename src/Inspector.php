@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Sqaft\InspectorSdk;
+namespace InspectorRest;
 
 /**
- * Bir inspector sunucusuna (bkz. @sqaft/inspector-api) event gönderen örnek. Node
+ * Bir inspector sunucusuna (bkz. @inspector-rest/api) event gönderen örnek. Node
  * tarafındaki `create_inspector` ile aynı config anahtarlarını ve event şemasını kullanır.
  *
  * Config: server_url (zorunlu), server_key, service, labels, capture_body (true),

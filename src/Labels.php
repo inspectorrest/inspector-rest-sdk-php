@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Sqaft\InspectorSdk;
+namespace InspectorRest;
 
 /**
  * İstek bazlı label'ları (key-value) çağrı ağacı boyunca taşıyan senkron bağlam

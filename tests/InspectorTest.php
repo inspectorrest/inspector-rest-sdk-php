@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Sqaft\InspectorSdk\Tests;
+namespace InspectorRest\Tests;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
@@ -10,10 +10,10 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
-use Sqaft\InspectorSdk\GuzzleMiddleware;
-use Sqaft\InspectorSdk\Inspector;
-use Sqaft\InspectorSdk\Labels;
-use Sqaft\InspectorSdk\RuntimeIdentity;
+use InspectorRest\GuzzleMiddleware;
+use InspectorRest\Inspector;
+use InspectorRest\Labels;
+use InspectorRest\RuntimeIdentity;
 
 final class InspectorTest extends TestCase
 {
