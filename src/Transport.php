@@ -8,7 +8,9 @@ use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 
 /**
- * Event'leri bellekte biriktirip `POST {server_url}/api/ingest`'e toplu gönderir.
+ * Event'leri bellekte biriktirip `POST {server_url}/api/ingest`'e toplu gönderir. `server_url`
+ * verilmezse `DEFAULT_SERVER_URL` kullanılır. `server_key` verilmezse API her batch'i 401 ile
+ * reddedeceği için gönderim kapalı kalır (`push` / `flush` / `close` no-op) ve bir kez uyarılır.
  *
  * PHP'de arka plan iş parçacığı olmadığı için flush `batch_size` dolduğunda, `flush()` /
  * `close()` çağrıldığında ve process kapanırken (shutdown) çalışır. Gönderim hataları
@@ -17,6 +19,8 @@ use GuzzleHttp\ClientInterface;
  */
 final class Transport
 {
+    public const DEFAULT_SERVER_URL = 'https://api.inspector.rest';
+
     /** @var array<int, array<string, mixed>> */
     private array $queue = [];
 
@@ -42,7 +46,7 @@ final class Transport
 
     private float $circuitOpenSeconds;
 
-    private ?string $serverKey;
+    private readonly ?string $serverKey;
 
     private ?string $service;
 
@@ -52,8 +56,11 @@ final class Transport
     public function __construct(array $config)
     {
         $serverUrl = $config['server_url'] ?? null;
-        if (!is_string($serverUrl) || $serverUrl === '') {
-            throw new \InvalidArgumentException('server_url zorunlu');
+        if ($serverUrl === null || $serverUrl === '') {
+            $serverUrl = self::DEFAULT_SERVER_URL;
+        }
+        if (!is_string($serverUrl)) {
+            throw new \InvalidArgumentException('server_url string olmalı');
         }
 
         $parts = parse_url($serverUrl);
@@ -63,7 +70,11 @@ final class Transport
 
         $this->endpoint = $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '') . '/api/ingest';
         $this->instanceId = self::uuid();
-        $this->serverKey = $config['server_key'] ?? null;
+        $serverKey = $config['server_key'] ?? null;
+        $this->serverKey = is_string($serverKey) && $serverKey !== '' ? $serverKey : null;
+        if ($this->serverKey === null) {
+            error_log("[inspector] server_key verilmedi: event gönderilmeyecek (console'da ortamın ingest key'i gerekir)");
+        }
         $this->service = $config['service'] ?? null;
         $this->batchSize = (int) ($config['batch_size'] ?? 50);
         $this->maxQueue = (int) ($config['max_queue'] ?? 5000);
@@ -75,6 +86,10 @@ final class Transport
     /** @param array<string, mixed> $event */
     public function push(array $event): void
     {
+        if ($this->serverKey === null) {
+            return;
+        }
+
         $this->registerShutdown();
         $this->queue[] = $event;
 
@@ -91,7 +106,7 @@ final class Transport
 
     public function flush(): void
     {
-        if ($this->queue === [] || microtime(true) < $this->circuitOpenUntil) {
+        if ($this->serverKey === null || $this->queue === [] || microtime(true) < $this->circuitOpenUntil) {
             return;
         }
 
@@ -100,14 +115,9 @@ final class Transport
         $dropped = $this->dropped;
 
         try {
-            $headers = ['content-type' => 'application/json'];
-            if ($this->serverKey !== null && $this->serverKey !== '') {
-                $headers['x-inspector-key'] = $this->serverKey;
-            }
-
             $response = $this->http->request('POST', $this->endpoint, [
                 'http_errors' => false,
-                'headers' => $headers,
+                'headers' => ['content-type' => 'application/json', 'x-inspector-key' => $this->serverKey],
                 'body' => json_encode([
                     'service' => $this->service,
                     'instance_id' => $this->instanceId,

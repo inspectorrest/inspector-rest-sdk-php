@@ -13,7 +13,7 @@ use Psr\Http\Message\ResponseInterface;
  * Guzzle HandlerStack middleware'i. İstekleri inspector'a bildirir (`request`,
  * `response`, `body`, `error`, `settled`). Retry takibi yoktur, `attempt` her zaman 1'dir.
  *
- *   $inspector = new Inspector(['server_url' => ..., 'server_key' => ...]);
+ *   $inspector = new Inspector(['server_key' => ...]);
  *   $stack = HandlerStack::create();
  *   $stack->push(GuzzleMiddleware::create($inspector, ['labels' => ['service' => 'billing']]));
  *   $client = new Client(['handler' => $stack]);

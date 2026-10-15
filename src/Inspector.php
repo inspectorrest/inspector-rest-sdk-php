@@ -8,7 +8,8 @@ namespace InspectorRest;
  * Bir inspector sunucusuna (bkz. @inspector-rest/api) event gönderen örnek. Node
  * tarafındaki `create_inspector` ile aynı config anahtarlarını ve event şemasını kullanır.
  *
- * Config: server_url (zorunlu), server_key, service, labels, capture_body (true),
+ * Config: server_url (varsayılan `https://api.inspector.rest`), server_key (ortamın ingest
+ * key'i; yoksa gönderim kapalıdır), service, labels, capture_body (true),
  * max_body_bytes, error_details (callable(Throwable): mixed), batch_size, max_queue,
  * timeout, failure_threshold, circuit_open_seconds.
  *

@@ -200,6 +200,7 @@ final class InspectorTest extends TestCase
         $stack->push(Middleware::history($history));
         $inspector = new Inspector([
             'server_url' => 'http://inspector.test',
+            'server_key' => 'k',
             'batch_size' => 1000,
             'http_client' => new Client(['handler' => $stack]),
         ]);
@@ -220,5 +221,70 @@ final class InspectorTest extends TestCase
         $second = json_decode((string) $history[1]['request']->getBody(), true);
         $this->assertSame(['c'], array_column($second['events'], 'request_id'));
         $this->assertSame(2, $second['dropped']);
+    }
+
+    public function testDefaultServerUrlIsUsedWhenOmitted(): void
+    {
+        foreach ([[], ['server_url' => ''], ['server_url' => null]] as $urlConfig) {
+            $history = [];
+            $stack = HandlerStack::create(new MockHandler([new Response(200)]));
+            $stack->push(Middleware::history($history));
+            $inspector = new Inspector($urlConfig + [
+                'server_key' => 'irk_test',
+                'batch_size' => 1000,
+                'http_client' => new Client(['handler' => $stack]),
+            ]);
+
+            $inspector->onSettled(['request_id' => 'a', 'outcome' => 'ok']);
+            $inspector->flush();
+
+            $this->assertCount(1, $history);
+            $this->assertSame('https://api.inspector.rest/api/ingest', (string) $history[0]['request']->getUri());
+            $this->assertSame('irk_test', $history[0]['request']->getHeaderLine('x-inspector-key'));
+        }
+    }
+
+    public function testExplicitServerUrlOverridesDefault(): void
+    {
+        $history = [];
+        $stack = HandlerStack::create(new MockHandler([new Response(200)]));
+        $stack->push(Middleware::history($history));
+        $inspector = new Inspector([
+            'server_url' => 'http://localhost:4000',
+            'server_key' => 'irk_test',
+            'http_client' => new Client(['handler' => $stack]),
+        ]);
+
+        $inspector->onSettled(['request_id' => 'a', 'outcome' => 'ok']);
+        $inspector->flush();
+
+        $this->assertSame('http://localhost:4000/api/ingest', (string) $history[0]['request']->getUri());
+    }
+
+    public function testMissingServerKeyDisablesSendingAndWarnsOnce(): void
+    {
+        $logFile = tempnam(sys_get_temp_dir(), 'inspector-log');
+        $previous = ini_set('error_log', $logFile);
+
+        $history = [];
+        $stack = HandlerStack::create(new MockHandler([new Response(200)]));
+        $stack->push(Middleware::history($history));
+
+        foreach ([[], ['server_key' => '']] as $keyConfig) {
+            $inspector = new Inspector($keyConfig + [
+                'batch_size' => 1,
+                'http_client' => new Client(['handler' => $stack]),
+            ]);
+            $inspector->onSettled(['request_id' => 'a', 'outcome' => 'ok']);
+            $inspector->flush();
+            $inspector->close();
+        }
+
+        $log = (string) file_get_contents($logFile);
+        ini_set('error_log', $previous === false ? '' : $previous);
+        unlink($logFile);
+
+        $this->assertCount(0, $history);
+        $this->assertSame(2, substr_count($log, 'server_key verilmedi'));
     }
 }
