@@ -1,0 +1,9 @@
+{
+	"v": 1,
+	"sdk": { "name": "inspector-rest-sdk-node", "version": "0.0.1" },
+	"sent_at": 1790000000000,
+	"instance_id": "x",
+	"seq": 1,
+	"dropped": { "records": 0, "text_bodies": 0, "binary_bodies": 0 },
+	"records": []
+}

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace InspectorRest;
 
 /**
- * İstek bazlı label'ları (key-value) çağrı ağacı boyunca taşıyan senkron bağlam
- * (Node tarafındaki `with_labels` / `current_labels` karşılığı). İç içe `with`'te aynı
- * key için içteki (daha yakın) kazanır.
+ * Carries request labels (key-value pairs) through a call tree: a synchronous context
+ * (`with_labels` in the Node SDK). With nested `with` calls the inner (closer) value wins for
+ * a key. Requests pick the context up when they start, so labels also apply to requests whose
+ * promises settle later.
  */
 final class Labels
 {
@@ -15,6 +16,8 @@ final class Labels
     private static array $stack = [];
 
     /**
+     * Runs `$fn`; requests started inside carry `$labels`.
+     *
      * @param array<string, mixed> $labels
      * @template T
      * @param callable(): T $fn
@@ -38,7 +41,8 @@ final class Labels
     }
 
     /**
-     * Boş/null değerleri düşürür, kalan her şeyi string'e çevirir (Node `normalize_labels`).
+     * Reduces labels to string => string: empty and unconvertible values (arrays, objects
+     * without `__toString`) are dropped, booleans become `true` / `false`, the rest is cast to a string.
      *
      * @param array<string|int, mixed> $source
      * @return array<string, string>
@@ -50,7 +54,14 @@ final class Labels
             if ($value === null || $value === '') {
                 continue;
             }
-            $out[(string) $key] = is_bool($value) ? ($value ? 'true' : 'false') : (string) $value;
+            if (is_bool($value)) {
+                $out[(string) $key] = $value ? 'true' : 'false';
+            } elseif (is_scalar($value) || $value instanceof \Stringable) {
+                $string = (string) $value;
+                if ($string !== '') {
+                    $out[(string) $key] = $string;
+                }
+            }
         }
 
         return $out;

@@ -1,0 +1,9 @@
+/.github export-ignore
+/tests export-ignore
+/scripts export-ignore
+/phpunit.xml export-ignore
+/CLAUDE.md export-ignore
+/REPO.md export-ignore
+/LEARNINGS.md export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore

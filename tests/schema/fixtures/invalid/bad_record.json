@@ -1,0 +1,12 @@
+{
+	"v": 1,
+	"sdk": { "name": "inspector-rest-sdk-node", "version": "0.0.1" },
+	"sent_at": 1790000000000,
+	"instance_id": "x",
+	"seq": 1,
+	"batch_id": "x:1",
+	"dropped": { "records": 0, "text_bodies": 0, "binary_bodies": 0 },
+	"records": [
+		{ "request_id": "", "started_at": "yesterday", "in_progress": false, "method": "GET", "url": "https://x", "labels": { "a": 1 }, "outcome": "maybe", "duration_ms": 1, "attempts": [ { "attempt": 0 } ] }
+	]
+}

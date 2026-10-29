@@ -5,143 +5,157 @@ declare(strict_types=1);
 namespace InspectorRest;
 
 use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Promise\Create;
 use Psr\Http\Message\MessageInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * Guzzle HandlerStack middleware'i. İstekleri inspector'a bildirir (`request`,
- * `response`, `body`, `error`, `settled`). Retry takibi yoktur, `attempt` her zaman 1'dir.
+ * Guzzle `HandlerStack` middleware. Reports every request to an `Inspector` (`request`,
+ * `response`, `body`, `error`, `settled`). Retries are not tracked: every request is one attempt.
  *
- *   $inspector = new Inspector(['server_key' => ...]);
+ *   $inspector = new Inspector(['server_key' => 'irk_…']);
  *   $stack = HandlerStack::create();
  *   $stack->push(GuzzleMiddleware::create($inspector, ['labels' => ['service' => 'billing']]));
  *   $client = new Client(['handler' => $stack]);
  *
- * Label'lar: middleware `labels` seçeneği < `Labels::with(...)` bağlamı < istek
- * seçeneklerindeki `inspector_labels`.
+ * Bodies are handed to the inspector as unread streams; they are read (bounded, and only when
+ * the body is going to be recorded) after the response is there, and the caller's streams are
+ * left where they were. Whatever goes wrong in here is swallowed: the request is never affected.
  *
- * `$stack->push(...)` ile eklenirse middleware gönderim öncesi son halini (Content-Length,
- * çerezler dahil) görür; her yönlendirme adımı ayrı istek olarak bildirilir. `$stack->unshift(...)`
- * ile eklenirse yönlendirmeler sonrası mantıksal isteği görür.
+ * Labels: middleware `labels` option < `Labels::with(...)` context < `inspector_labels` request option.
+ *
+ * Added with `$stack->push(...)` the middleware sees the request as it goes on the wire
+ * (Content-Length, cookies included) and every redirect step is reported as its own request. Added
+ * with `$stack->unshift(...)` it sees the logical request, after redirects.
  */
 final class GuzzleMiddleware
 {
     /** @param array{labels?: array<string, mixed>} $options */
     public static function create(Inspector $inspector, array $options = []): callable
     {
-        $baseLabels = $options['labels'] ?? [];
+        $baseLabels = is_array($options['labels'] ?? null) ? $options['labels'] : [];
 
         return static function (callable $handler) use ($inspector, $baseLabels): callable {
             return static function (RequestInterface $request, array $requestOptions) use ($handler, $inspector, $baseLabels) {
-                $requestId = Transport::newRequestId();
-                $startedAt = hrtime(true);
-                $labels = array_merge($baseLabels, Labels::current(), $requestOptions['inspector_labels'] ?? []);
-                $method = $request->getMethod();
-                $url = (string) $request->getUri();
+                $tracked = null;
+                try {
+                    $tracked = self::begin($inspector, $baseLabels, $request, $requestOptions);
+                } catch (\Throwable) {
+                    // never affect the request
+                }
 
-                $inspector->onRequest([
-                    'request_id' => $requestId,
-                    'labels' => $labels,
-                    'attempt' => 1,
-                    'method' => $method,
-                    'url' => $url,
-                    'headers' => self::headers($request),
-                    'body' => self::readBody($request),
-                ]);
+                $promise = $handler($request, $requestOptions);
+                if ($tracked === null) {
+                    return $promise;
+                }
 
-                $durationMs = static fn (): float => round((hrtime(true) - $startedAt) / 1e6, 3);
-
-                $reportResponse = static function (ResponseInterface $response) use ($inspector, $requestId, $labels, $durationMs): void {
-                    $inspector->onResponse([
-                        'request_id' => $requestId,
-                        'labels' => $labels,
-                        'attempt' => 1,
-                        'status' => $response->getStatusCode(),
-                        'headers' => self::headers($response),
-                        'duration_ms' => $durationMs(),
-                    ]);
-
-                    $raw = self::readBody($response);
-                    $inspector->onBody([
-                        'request_id' => $requestId,
-                        'labels' => $labels,
-                        'attempt' => 1,
-                        'bytes' => $response->getBody()->getSize(),
-                        'parse_ok' => true,
-                        'read_ms' => 0,
-                        'raw_body' => $raw,
-                    ]);
-                };
-
-                return $handler($request, $requestOptions)->then(
-                    static function (ResponseInterface $response) use ($inspector, $requestId, $labels, $method, $url, $durationMs, $reportResponse) {
-                        $reportResponse($response);
-
-                        // `http_errors` kapalıysa (ya da middleware onun içinde duruyorsa) 4xx/5xx
-                        // yanıtlar fulfilled gelir; axios adapter'ıyla tutarlı olarak hata sayılır.
-                        $failed = $response->getStatusCode() >= 400;
-                        $message = sprintf('HTTP %d %s', $response->getStatusCode(), $response->getReasonPhrase());
-                        if ($failed) {
-                            $inspector->onError([
-                                'request_id' => $requestId, 'labels' => $labels, 'attempt' => 1,
-                                'phase' => 'http', 'error' => $message,
-                            ]);
+                return $promise->then(
+                    static function (ResponseInterface $response) use ($inspector, $tracked) {
+                        try {
+                            $failed = $response->getStatusCode() >= 400;
+                            $error = $failed ? new HttpError($response->getStatusCode(), $response->getReasonPhrase()) : null;
+                            self::finish($inspector, $tracked, $response, $error, $failed ? 'http' : null);
+                        } catch (\Throwable) {
+                            // never affect the request
                         }
-                        $inspector->onSettled([
-                            'request_id' => $requestId, 'labels' => $labels, 'method' => $method, 'url' => $url,
-                            'attempts' => 1, 'outcome' => $failed ? 'error' : 'ok', 'duration_ms' => $durationMs(),
-                            'error' => $failed ? $message : null,
-                        ]);
 
                         return $response;
                     },
-                    static function ($reason) use ($inspector, $requestId, $labels, $method, $url, $durationMs, $reportResponse) {
-                        $response = $reason instanceof RequestException ? $reason->getResponse() : null;
-                        if ($response !== null) {
-                            $reportResponse($response);
+                    static function ($reason) use ($inspector, $tracked) {
+                        try {
+                            $response = $reason instanceof RequestException ? $reason->getResponse() : null;
+                            if ($response !== null && $response->getStatusCode() >= 400) {
+                                $error = new HttpError($response->getStatusCode(), $response->getReasonPhrase());
+                                self::finish($inspector, $tracked, $response, $error, 'http');
+                            } else {
+                                self::finish($inspector, $tracked, $response, $reason, 'network');
+                            }
+                        } catch (\Throwable) {
+                            // never affect the request
                         }
 
-                        $inspector->onError([
-                            'request_id' => $requestId, 'labels' => $labels, 'attempt' => 1,
-                            'phase' => $response !== null ? 'http' : 'network', 'error' => $reason,
-                        ]);
-                        $inspector->onSettled([
-                            'request_id' => $requestId, 'labels' => $labels, 'method' => $method, 'url' => $url,
-                            'attempts' => 1, 'outcome' => 'error', 'duration_ms' => $durationMs(), 'error' => $reason,
-                        ]);
-
-                        return \GuzzleHttp\Promise\Create::rejectionFor($reason);
+                        return Create::rejectionFor($reason);
                     },
                 );
             };
         };
     }
 
-    /** @return array<string, string> */
+    /**
+     * @param array<string, mixed> $baseLabels
+     * @param array<string, mixed> $requestOptions
+     * @return array{id: string, labels: array<string, mixed>, method: string, url: string, started: int}
+     */
+    private static function begin(Inspector $inspector, array $baseLabels, RequestInterface $request, array $requestOptions): array
+    {
+        $inspectorLabels = $requestOptions['inspector_labels'] ?? [];
+        $tracked = [
+            'id' => Transport::newRequestId(),
+            'labels' => array_merge($baseLabels, Labels::current(), is_array($inspectorLabels) ? $inspectorLabels : []),
+            'method' => $request->getMethod(),
+            'url' => (string) $request->getUri(),
+            'started' => hrtime(true),
+        ];
+
+        $inspector->onRequest([
+            'request_id' => $tracked['id'],
+            'labels' => $tracked['labels'],
+            'attempt' => 1,
+            'method' => $tracked['method'],
+            'url' => $tracked['url'],
+            'headers' => self::headers($request),
+            'body' => new BodySource($request->getBody()),
+        ]);
+
+        return $tracked;
+    }
+
+    /**
+     * @param array{id: string, labels: array<string, mixed>, method: string, url: string, started: int} $tracked
+     */
+    private static function finish(Inspector $inspector, array $tracked, ?ResponseInterface $response, mixed $error, ?string $errorPhase): void
+    {
+        $durationMs = round((hrtime(true) - $tracked['started']) / 1e6, 3);
+        $base = ['request_id' => $tracked['id'], 'labels' => $tracked['labels'], 'attempt' => 1];
+
+        if ($response !== null) {
+            $inspector->onResponse($base + [
+                'status' => $response->getStatusCode(),
+                'headers' => self::headers($response),
+                'duration_ms' => $durationMs,
+            ]);
+            $stream = $response->getBody();
+            $inspector->onBody($base + [
+                'bytes' => $stream->getSize(),
+                'raw_body' => new BodySource($stream),
+            ]);
+        }
+
+        if ($error !== null) {
+            $inspector->onError($base + ['phase' => $errorPhase ?? 'network', 'error' => $error]);
+        }
+
+        $inspector->onSettled([
+            'request_id' => $tracked['id'],
+            'labels' => $tracked['labels'],
+            'method' => $tracked['method'],
+            'url' => $tracked['url'],
+            'attempts' => 1,
+            'outcome' => $error !== null ? 'error' : 'ok',
+            'duration_ms' => $durationMs,
+            'error' => $error,
+        ]);
+    }
+
+    /** @return array<string, array<int, string>> header names in lower case */
     private static function headers(MessageInterface $message): array
     {
         $out = [];
         foreach ($message->getHeaders() as $name => $values) {
-            $out[strtolower((string) $name)] = implode(', ', $values);
+            $out[strtolower((string) $name)] = $values;
         }
 
         return $out;
-    }
-
-    /** Gövdeyi okur ve (seekable ise) başa sarar; okunamıyorsa null döner. */
-    private static function readBody(MessageInterface $message): ?string
-    {
-        $stream = $message->getBody();
-        if (!$stream->isSeekable() || !$stream->isReadable()) {
-            return null;
-        }
-
-        $position = $stream->tell();
-        $stream->rewind();
-        $contents = $stream->getContents();
-        $stream->seek($position);
-
-        return $contents === '' ? null : $contents;
     }
 }

@@ -1,0 +1,49 @@
+{
+    "name": "inspector-rest/sdk",
+    "description": "PHP SDK for inspector.rest: records the HTTP requests your application makes (Guzzle) without slowing it down.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["inspector", "http", "guzzle", "observability", "request-logging"],
+    "homepage": "https://inspector.rest",
+    "authors": [
+        { "name": "Yakup Yigit", "email": "mail@yakupyigit.com" }
+    ],
+    "require": {
+        "php": ">=8.1",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "psr/http-message": "^1.1 || ^2.0"
+    },
+    "require-dev": {
+        "guzzlehttp/guzzle": "^7.8",
+        "opis/json-schema": "^2.3",
+        "phpunit/phpunit": "^10.5"
+    },
+    "suggest": {
+        "guzzlehttp/guzzle": "Needed for the GuzzleMiddleware adapter",
+        "ext-apcu": "Shares the circuit breaker, the quota pause and the dropped counters between PHP-FPM workers",
+        "ext-zlib": "gzip compression of batches",
+        "ext-zstd": "zstd compression of batches (preferred over gzip when present)"
+    },
+    "autoload": {
+        "psr-4": {
+            "InspectorRest\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "InspectorRest\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "8.1.0"
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

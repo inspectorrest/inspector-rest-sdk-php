@@ -1,0 +1,62 @@
+{
+	"v": 1,
+	"sdk": { "name": "inspector-rest-sdk-node", "version": "0.0.1", "runtime": "node/24.1.0" },
+	"sent_at": 1790000005000,
+	"service": "billing",
+	"instance_id": "0b7f4c1e-52c1-4a7e-9f4f-1d9f5a0c2c11",
+	"seq": 12,
+	"batch_id": "0b7f4c1e-52c1-4a7e-9f4f-1d9f5a0c2c11:12",
+	"dropped": { "records": 4, "text_bodies": 17, "binary_bodies": 2 },
+	"records": [
+		{
+			"request_id": "5a1d2a54-7a9e-4b4e-8d0d-0d5c7f6a2001",
+			"started_at": 1789999990123.456,
+			"in_progress": false,
+			"method": "POST",
+			"url": "https://api.example.com/v1/charges",
+			"labels": { "env": "production", "server_host": "web-1", "app_package": "billing", "app_commit": "a1b2c3d4e5f6", "op": "charge" },
+			"outcome": "error",
+			"duration_ms": 1530.25,
+			"error": { "phase": "domain", "name": "Error", "message": "card declined", "code": "card_declined", "details": { "decline_code": "insufficient_funds" } },
+			"attempts": [
+				{
+					"attempt": 1,
+					"offset_ms": 0,
+					"request": {
+						"headers": { "authorization": "Bearer abc", "content-type": "application/json", "set-cookie": ["a=1", "b=2"] },
+						"proxy_url": "http://proxy.local:8080",
+						"body": { "encoding": "utf8", "size": 27, "content_type": "application/json", "text": "{\"amount\":1200,\"cur\":\"usd\"}" }
+					},
+					"response": { "status": 503, "headers": { "retry-after": "1" }, "duration_ms": 210.5, "read_ms": 0.4, "parse_ok": true, "body": { "encoding": "utf8", "size": 3, "text": "oops" , "truncated": true } },
+					"retry": { "policy": { "name": "backoff", "max": 3 }, "stage": "http", "delay_ms": 1000, "exhausted": false },
+					"error": { "phase": "http", "name": "HttpError", "message": "HTTP 503 Service Unavailable", "status": 503 }
+				},
+				{
+					"attempt": 2,
+					"offset_ms": 1210.75,
+					"url": "https://api.example.com/v1/charges",
+					"request": { "headers": {}, "proxy_url": null, "body": { "encoding": "part", "size": 2048, "content_type": "image/png", "binary": true, "part": "b1" } },
+					"response": {
+						"status": 200, "headers": { "content-type": "image/png" }, "duration_ms": 300, "read_ms": 12, "parse_ok": null,
+						"body": { "encoding": "none", "size": 5000000, "content_type": "image/png", "binary": true, "omitted": "too_large" }
+					},
+					"error": {
+						"phase": "network", "name": "AggregateError", "message": "all failed", "stack": "AggregateError: all failed\n    at x (/app/x.js:1:1)",
+						"errors": [ { "name": "Error", "message": "a", "cause": { "name": "Error", "message": "root cause", "code": "ECONNRESET" } } ]
+					}
+				}
+			]
+		},
+		{
+			"request_id": "5a1d2a54-7a9e-4b4e-8d0d-0d5c7f6a2002",
+			"started_at": 1789999991000,
+			"in_progress": true,
+			"method": "GET",
+			"url": "https://api.example.com/v1/slow",
+			"labels": { "env": "production" },
+			"outcome": null,
+			"duration_ms": null,
+			"attempts": [ { "attempt": 1, "offset_ms": 0, "request": { "headers": { "accept": "*/*" } } } ]
+		}
+	]
+}

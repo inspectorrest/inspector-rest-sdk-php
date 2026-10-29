@@ -1,0 +1,11 @@
+{
+	"v": 1,
+	"sdk": { "name": "inspector-rest-sdk-node", "version": "0.0.1", "runtime": "node/24.1.0" },
+	"sent_at": 1790000000000,
+	"service": null,
+	"instance_id": "0b7f4c1e-52c1-4a7e-9f4f-1d9f5a0c2c11",
+	"seq": 3,
+	"batch_id": "0b7f4c1e-52c1-4a7e-9f4f-1d9f5a0c2c11:3",
+	"dropped": { "records": 0, "text_bodies": 0, "binary_bodies": 0 },
+	"records": []
+}

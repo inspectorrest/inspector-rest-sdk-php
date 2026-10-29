@@ -1,0 +1,29 @@
+{
+	"v": 1,
+	"sdk": { "name": "inspector-rest-sdk-php", "version": "0.0.1" },
+	"sent_at": 1790000000000,
+	"instance_id": "c1a0e2f4-0000-4000-8000-000000000001",
+	"seq": 1,
+	"batch_id": "c1a0e2f4-0000-4000-8000-000000000001:1",
+	"dropped": { "records": 0, "text_bodies": 0, "binary_bodies": 0 },
+	"records": [
+		{
+			"request_id": "5a1d2a54-7a9e-4b4e-8d0d-0d5c7f6a1001",
+			"started_at": 1789999999000.125,
+			"in_progress": false,
+			"method": "GET",
+			"url": "https://api.example.com/v1/items?limit=10",
+			"labels": {},
+			"outcome": "ok",
+			"duration_ms": 41.5,
+			"attempts": [
+				{
+					"attempt": 1,
+					"offset_ms": 0,
+					"request": { "headers": { "accept": "application/json" }, "proxy_url": null, "body": null },
+					"response": { "status": 200, "headers": { "content-type": "application/json" }, "duration_ms": 38.2, "read_ms": 1.1, "parse_ok": true, "body": { "encoding": "utf8", "size": 11, "content_type": "application/json", "text": "{\"ok\":true}" } }
+				}
+			]
+		}
+	]
+}
