@@ -10,7 +10,7 @@ use Opis\JsonSchema\Validator;
 /** Validates ingest batches against the shared JSON Schema (`tests/schema/ingest.schema.json`, a copy of the Node SDK's). */
 final class Schema
 {
-    private const ID = 'https://inspector.rest/schemas/ingest.schema.json';
+    private const ID = 'https://docs.inspector.rest/schemas/ingest.schema.json';
 
     public static function path(string $relative = ''): string
     {

@@ -8,7 +8,7 @@ use InspectorRest\SendResult;
 use InspectorRest\Tests\Support\FakeSender;
 use InspectorRest\Tests\Support\SdkTestCase;
 
-/** How the SDK reacts to what ingest answers (SPEC section 3.2) and to ingest being gone. */
+/** How the SDK reacts to what ingest answers (status codes, `Retry-After`, quota and suspension) and to ingest being gone. */
 final class DeliveryTest extends SdkTestCase
 {
     // ---- when things are sent ----------------------------------------------------------

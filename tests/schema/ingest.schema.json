@@ -1,6 +1,6 @@
 {
 	"$schema": "http://json-schema.org/draft-07/schema#",
-	"$id": "https://inspector.rest/schemas/ingest.schema.json",
+	"$id": "https://docs.inspector.rest/schemas/ingest.schema.json",
 	"title": "inspector.rest ingest envelope",
 	"description": "Body of POST /api/ingest (the JSON batch). Unknown properties are ignored by receivers; a breaking change bumps `v`.",
 	"type": "object",

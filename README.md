@@ -4,7 +4,7 @@ PHP SDK for [inspector.rest](https://inspector.rest). It records the HTTP reques
 
 The SDK is built to stay out of the way: nothing is sent while your code runs. Under PHP-FPM the records leave in one compressed batch after the response has been flushed to the client; if inspector.rest is unreachable your requests never wait longer than a 200 ms connect attempt, and only once.
 
-- PHP 8.1 or newer, `ext-curl`, no other runtime dependencies.
+- PHP 8.1 or newer, `ext-curl`, `ext-json` and `psr/http-message`; no other runtime dependencies.
 - [Guzzle middleware](#guzzle) and [lifecycle hooks](#lifecycle-hooks) for any other HTTP client.
 - One record per request, with all of its attempts.
 - gzip compression (zstd when `ext-zstd` is installed), bounded memory, errors inside the SDK never reach your code.
@@ -84,6 +84,9 @@ Without a usable `server_key` the SDK logs one line to the PHP error log and doe
 | `auto_flush` | `true` | Register the shutdown flush and, in CLI workers, flush by time and size. With `false` only `flush()` and `close()` send. |
 | `long_running` | detected | `true` for CLI workers (default for the `cli` SAPI), `false` for request-bound processes. |
 | `sender` | curl | An `InspectorRest\Sender` replacing the built-in curl transport. |
+| `store` | APCu if available, else in-process | An `InspectorRest\Store` holding the state that outlives one request: circuit breaker, quota / suspension pause, invalid key, dropped counters. The SDK ships `ApcuStore` (shared by the workers of a pool) and `MemoryStore` (current process only). |
+| `finish_request` | `fastcgi_finish_request()` | For testing: `function (): void` called instead of `fastcgi_finish_request()` / `litespeed_finish_request()` before the shutdown send. |
+| `clock` | `microtime(true)` | For testing: `function (): float` returning the current time in seconds, used for the flush interval, back-off, circuit breaker and quota pause. |
 
 ### Methods
 

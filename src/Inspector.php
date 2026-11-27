@@ -49,6 +49,10 @@ use InspectorRest\Internal\UrlFilter;
  *   With `false` only `flush()` and `close()` send.
  * - `long_running`: force (`true`) or disable (`false`) the CLI-worker behavior; detected from the SAPI by default.
  * - `sender`: a `Sender` replacing the curl transport.
+ * - `store`: a `Store` for the state that outlives one request (circuit breaker, quota pause, invalid
+ *   key, dropped counters); `ApcuStore` when APCu is available, else `MemoryStore`.
+ * - For testing: `finish_request` (`function (): void` called instead of `fastcgi_finish_request()`)
+ *   and `clock` (`function (): float`, the current time in seconds).
  *
  * Labels merge per key, later sources win: runtime identity (`server_host`, `app_package`,
  * `app_commit`) < `labels` < `Labels::with(...)` context < labels of the request.
