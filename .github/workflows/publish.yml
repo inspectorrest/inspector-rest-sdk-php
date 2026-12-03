@@ -1,0 +1,68 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+
+# Packagist sürümü git tag'inden gelir. Sürüm CHANGELOG.md'nin en üstteki `## [x.y.z]` başlığıdır. Tag yoksa testler
+# çalışır, `v<sürüm>` tag'i ve GitHub Release oluşturulur ve Packagist'e güncelleme bildirilir. Tag zaten varsa yalnızca
+# Packagist'e bildirir. Secret'lar: PACKAGIST_USERNAME, PACKAGIST_TOKEN.
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: publish-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        run: |
+          set -euo pipefail
+          version=$(grep -m1 -oE '^## \[?[0-9]+\.[0-9]+\.[0-9]+[^] ]*' CHANGELOG.md | sed -E 's/^## \[?//')
+          [ -n "$version" ] || { echo "CHANGELOG.md'de sürüm başlığı yok"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tagged=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: shivammathur/setup-php@v2
+        if: steps.v.outputs.tagged == 'false'
+        with:
+          php-version: "8.3"
+          tools: composer
+
+      - name: Test
+        if: steps.v.outputs.tagged == 'false'
+        run: |
+          set -euo pipefail
+          composer install --no-interaction --no-progress
+          if composer run-script --list 2>/dev/null | grep -qE '^\s*test\b'; then composer test; elif [ -x vendor/bin/phpunit ]; then vendor/bin/phpunit; fi
+
+      - name: Tag and release
+        if: steps.v.outputs.tagged == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          git tag "$tag"
+          git push origin "$tag"
+          notes=$(awk -v v="$VERSION" '$0 ~ "^## \\[?"v"\\]?" {f=1; next} /^## / {if (f) exit} f' CHANGELOG.md)
+          gh release create "$tag" --title "$tag" --notes "${notes:-$tag}"
+
+      - name: Notify Packagist
+        env:
+          PACKAGIST_USERNAME: ${{ secrets.PACKAGIST_USERNAME }}
+          PACKAGIST_TOKEN: ${{ secrets.PACKAGIST_TOKEN }}
+        run: |
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            "https://packagist.org/api/update-package?username=${PACKAGIST_USERNAME}&apiToken=${PACKAGIST_TOKEN}" \
+            -d "{\"repository\":{\"url\":\"https://github.com/${GITHUB_REPOSITORY}\"}}"

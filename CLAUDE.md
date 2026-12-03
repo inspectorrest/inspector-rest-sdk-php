@@ -1,7 +1,8 @@
 # inspector-rest/sdk
 
-**Durum:** Geliştirme aşamasında
+**Durum:** Yayında
 **Tür:** Bağımsız kütüphane / ürün
+**Yayın:** Packagist (`inspector-rest/sdk`)
 
 inspector.rest için PHP SDK'sı (Composer paketi `inspector-rest/sdk`, PSR-4 `InspectorRest\`, PHP ≥ 8.1, çalışma zamanı bağımlılıkları yalnızca `ext-curl`, `ext-json`, `psr/http-message`; Guzzle yalnızca dev/suggest). HTTP isteklerini kaydeder: Guzzle middleware'i (`GuzzleMiddleware`) ve herhangi bir client için yaşam döngüsü kancaları (`Inspector::onRequest`, `onResponse`, `onBody`, `onRetry`, `onError`, `onSettled`). Wire biçimi ve config adları Node SDK'sı (`inspector-rest-sdk-node`) ile aynıdır. Müşteriye yönelik doküman: `README.md` (İngilizce).
 
@@ -34,3 +35,9 @@ Bu repoda kod yorumları İngilizcedir (workspace dil kuralının istisnası); r
 - Node ve PHP SDK'ları aynı config adlarını, label birleştirme sırasını ve kayıt biçimini paylaşır; birinde değişirse diğerini de güncelle. PHP'ye özgü config: `connect_timeout_ms`, `long_running`, `sender`, `store` (süreçler arası durumu tutan `Store`; varsayılan APCu varsa `ApcuStore`, yoksa `MemoryStore`). Yalnızca testler için: `finish_request` (`fastcgi_finish_request()` yerine çağrılan callable), `clock` (saniye döndüren saat; flush aralığı, geri çekilme, devre kesici ve kota duraklaması bunu kullanır). Node'a özgü olup burada olmayanlar: `worker_thread`, `fetch`, `max_in_flight`, `max_cpu_share`, `max_bytes_per_second`.
 - Otomatik label'lar (`server_host`, `app_package`, `app_commit`) `inspector-rest-app`'teki otomatik label anahtarlarıyla eşleşir.
 - Tüketicileri görmek için `updeps graph`.
+
+## Yayın
+
+- Paket Packagist'te yayındadır; sürüm git tag'inden gelir (`composer.json`'da `version` yoktur). Sürümler semver'e göre artırılır, her sürüm `CHANGELOG.md`'ye `## [x.y.z] - tarih` başlığıyla yazılır. Kırıcı değişiklik yeni bir major sürümle çıkar.
+- Yayın `.github/workflows/publish.yml` ile yapılır (yalnızca elle: `gh workflow run publish.yml --ref main`): `CHANGELOG.md`'nin en üstteki sürümü için tag yoksa testler, `v<sürüm>` tag'i ve GitHub Release oluşturulur, Packagist'e güncelleme bildirilir (`PACKAGIST_USERNAME`, `PACKAGIST_TOKEN` secret'ları).
+- Akış: `CHANGELOG.md`'ye yeni sürüm başlığı eklenir, commit + push, iş akışı çalıştırılır, Packagist sayfasıyla doğrulanır. Projenin `/deploy` skill'i bunu yapar.
